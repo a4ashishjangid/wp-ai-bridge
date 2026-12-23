@@ -39,7 +39,7 @@ WP AI Bridge (`wp-ai-bridge`, namespace `WAB`, v`0.0.1`) is a standalone WordPre
 WP AI Bridge connects MCP-compatible AI applications directly to your WordPress site without external SaaS relays, Composer vendor packages, or third-party bridge plugins:
 
 - **Two Transports, Shared Governance:** Serves JSON-RPC 2.0 MCP requests over **HTTP** (`/wp-json/wp-ai-bridge/v1/mcp`) and optionally over **WP-CLI STDIO** (`wp wab mcp serve --user=<user>`), both passing through the same `MCP_Server`, `Permission_Engine`, and `Audit_Log`.
-- **Default-Closed Tool Exposure:** Registers **36 first-party tools** (`wab/*`), all disabled by default until an administrator explicitly enables them in **AI Bridge → Tools & Permissions**. Third-party abilities are also default-closed unless allowlisted.
+- **Granular Tool Exposure:** Registers **36 first-party tools** (`wab/*`): **18 core content, media, taxonomy, menu, status, and rollback tools** are enabled by default (and can be disabled at any time), while **18 `B7+` operational, pattern, theme/CSS, cache, SEO, and Elementor tools** (`Tool_Registry::DEFAULT_CLOSED_CORE_TOOLS`) are **disabled by default** until explicitly enabled in **AI Bridge → Tools & Permissions**. Third-party abilities are also default-closed unless allowlisted.
 - **Dedicated AI Credentials:** Issues WordPress Application Passwords tagged in `_wab_ai_app_uuids` user meta. Untagged Application Passwords are rejected on the MCP endpoint (`403`), and AI credentials are blocked from XML-RPC and restricted on non-WAB REST routes.
 - **Fail-Closed Safety Controls:** Includes a Global Pause kill switch, Global Read-Only Mode, per-UUID and per-IP rate limiting, strict `Origin` validation, and a capability ceiling that denies dangerous capabilities (`install_plugins`, `edit_files`, `delete_users`, `unfiltered_html`, `manage_network`) to AI HTTP actors.
 - **Local Audit Logging & Selective Rollback:** Records tool calls, admin changes, and security denials in `{$wpdb->prefix}wab_audit_log` with sensitive-key/pattern redaction, and supports conflict-checked rollback for 6 core content/media/term/menu tools.
@@ -314,7 +314,9 @@ All administrative commands below require `--user=<admin>` with `manage_options`
 
 ## 12. Complete MCP Tools Reference (36 Tools)
 
-All **36** first-party tools are **disabled by default** and must be explicitly enabled in **AI Bridge → Tools & Permissions**.
+WP AI Bridge registers **36** first-party tools:
+- **18 core tools** (`wab/status`, `wab/list-post-types`, `wab/list-posts`, `wab/get-post`, `wab/create-post`, `wab/update-post`, `wab/list-media`, `wab/get-media`, `wab/update-media`, `wab/sideload-media`, `wab/list-terms`, `wab/create-term`, `wab/update-term`, `wab/list-menus`, `wab/create-menu`, `wab/update-menu`, `wab/list-changes`, `wab/rollback-change`) **default to exposed** unless explicitly disabled in **AI Bridge → Tools & Permissions**.
+- **18 `B7+` tools** (`wab/site-overview`, `wab/diagnose`, `wab/list-updates`, `wab/update-site-identity`, `wab/list-patterns`, `wab/insert-pattern`, `wab/get-custom-css`, `wab/add-custom-css`, `wab/clear-cache`, `wab/get-theme-settings`, `wab/update-theme-settings`, `wab/get-global-styles`, `wab/update-global-styles`, `wab/get-seo`, `wab/update-seo`, `wab/list-elementor-pages`, `wab/get-elementor-page`, `wab/update-elementor-page`) and all **third-party abilities** are **disabled by default** and must be explicitly enabled in **AI Bridge → Tools & Permissions**.
 
 ### A. Bridge & Site Operations (7 Tools)
 
@@ -401,7 +403,7 @@ All **36** first-party tools are **disabled by default** and must be explicitly 
 
 ## 13. Content Management Workflows
 
-- **Discovering Tools:** Call `tools/list` over HTTP or STDIO. Only tools enabled in `wab_exposed_tools` appear.
+- **Discovering Tools:** Call `tools/list` over HTTP or STDIO. Tools are filtered through `Tool_Registry::is_exposed()` (core baseline tools unless disabled in `wab_exposed_tools`, plus `B7+` and third-party tools explicitly enabled in `wab_exposed_tools`).
 - **Draft-First Creation (`wab/create-post`):** `status` defaults to `'draft'`; requesting `'publish'` without `publish_posts` falls back to `'draft'`.
 - **Safe Updates (`wab/update-post`):** First call `wab/get-post` to read `modified_gmt`, then pass that exact UTC timestamp in `if_unmodified_since`. If the post changed in the meantime, `wab/update-post` returns `409` (`wab_conflict`).
 - **Media Sideloading (`wab/sideload-media`):** Only `http`/`https` JPEG/PNG/GIF/WebP images up to 5 MB are accepted; SVGs and unsafe/internal URLs are rejected.
